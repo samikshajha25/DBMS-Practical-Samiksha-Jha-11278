@@ -1,0 +1,91 @@
+-- ============================================================
+-- Name            : YOUR_NAME
+-- Roll Number     : YOUR_ROLL_NO
+-- Unit Number     : 1
+-- Question Number : 1.2
+-- Practical Title : Relational Database Design for a Clinic
+-- Run with        : psql -d dbms_practical -a -f <this file>
+-- ============================================================
+DROP SCHEMA IF EXISTS q12 CASCADE;
+psql:Unit_1/Unit_1_Q1_2.sql:10: NOTICE:  schema "q12" does not exist, skipping
+DROP SCHEMA
+CREATE SCHEMA q12;
+CREATE SCHEMA
+SET search_path TO q12;
+SET
+CREATE TABLE patient (patient_id INT PRIMARY KEY, name VARCHAR(60) NOT NULL, dob DATE NOT NULL,
+  phone VARCHAR(15) NOT NULL UNIQUE);
+CREATE TABLE
+CREATE TABLE doctor (doctor_id INT PRIMARY KEY, name VARCHAR(60) NOT NULL,
+  specialization VARCHAR(40) NOT NULL, fee NUMERIC(8,2) NOT NULL CHECK (fee >= 0));
+CREATE TABLE
+CREATE TABLE appointment (appt_id INT PRIMARY KEY, patient_id INT NOT NULL REFERENCES patient,
+  doctor_id INT NOT NULL REFERENCES doctor, appt_time TIMESTAMP NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'BOOKED' CHECK (status IN ('BOOKED','COMPLETED','CANCELLED')),
+  UNIQUE (doctor_id, appt_time));
+CREATE TABLE
+CREATE TABLE prescription (prescription_id INT PRIMARY KEY, appt_id INT NOT NULL REFERENCES appointment,
+  medicine VARCHAR(60) NOT NULL, dosage VARCHAR(40) NOT NULL, days INT NOT NULL CHECK (days > 0));
+CREATE TABLE
+CREATE TABLE bill (bill_id INT PRIMARY KEY, appt_id INT NOT NULL UNIQUE REFERENCES appointment,
+  amount NUMERIC(8,2) NOT NULL CHECK (amount >= 0), paid BOOLEAN NOT NULL DEFAULT FALSE);
+CREATE TABLE
+INSERT INTO patient VALUES (1,'Ravi Kumar','1990-05-14','9000000001'), (2,'Meena Das','1985-09-30','9000000002');
+INSERT 0 2
+INSERT INTO doctor VALUES (1,'Dr. Sen','General Medicine',400), (2,'Dr. Iyer','Dermatology',600);
+INSERT 0 2
+INSERT INTO appointment VALUES (1,1,1,'2026-12-01 10:00','COMPLETED'), (2,2,2,'2026-12-01 11:00','BOOKED');
+INSERT 0 2
+INSERT INTO prescription VALUES (1,1,'Medicine A','As directed',5);
+INSERT 0 1
+INSERT INTO bill VALUES (1,1,400,TRUE);
+INSERT 0 1
+-- Database INSTANCE (data at this moment)
+SELECT * FROM patient ORDER BY patient_id;
+ patient_id |    name    |    dob     |   phone    
+------------+------------+------------+------------
+          1 | Ravi Kumar | 1990-05-14 | 9000000001
+          2 | Meena Das  | 1985-09-30 | 9000000002
+(2 rows)
+
+SELECT a.appt_id, p.name AS patient, d.name AS doctor, a.appt_time, a.status
+  FROM appointment a JOIN patient p USING (patient_id) JOIN doctor d USING (doctor_id) ORDER BY a.appt_id;
+ appt_id |  patient   |  doctor  |      appt_time      |  status   
+---------+------------+----------+---------------------+-----------
+       1 | Ravi Kumar | Dr. Sen  | 2026-12-01 10:00:00 | COMPLETED
+       2 | Meena Das  | Dr. Iyer | 2026-12-01 11:00:00 | BOOKED
+(2 rows)
+
+-- Database SCHEMA (structure)
+SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
+  WHERE table_schema = 'q12' ORDER BY table_name, ordinal_position;
+  table_name  |   column_name   |          data_type          | is_nullable 
+--------------+-----------------+-----------------------------+-------------
+ appointment  | appt_id         | integer                     | NO
+ appointment  | patient_id      | integer                     | NO
+ appointment  | doctor_id       | integer                     | NO
+ appointment  | appt_time       | timestamp without time zone | NO
+ appointment  | status          | character varying           | NO
+ bill         | bill_id         | integer                     | NO
+ bill         | appt_id         | integer                     | NO
+ bill         | amount          | numeric                     | NO
+ bill         | paid            | boolean                     | NO
+ doctor       | doctor_id       | integer                     | NO
+ doctor       | name            | character varying           | NO
+ doctor       | specialization  | character varying           | NO
+ doctor       | fee             | numeric                     | NO
+ patient      | patient_id      | integer                     | NO
+ patient      | name            | character varying           | NO
+ patient      | dob             | date                        | NO
+ patient      | phone           | character varying           | NO
+ prescription | prescription_id | integer                     | NO
+ prescription | appt_id         | integer                     | NO
+ prescription | medicine        | character varying           | NO
+ prescription | dosage          | character varying           | NO
+ prescription | days            | integer                     | NO
+(22 rows)
+
+-- EXPECTED ERROR: doctor cannot be double booked
+INSERT INTO appointment VALUES (3,2,1,'2026-12-01 10:00','BOOKED');
+psql:Unit_1/Unit_1_Q1_2.sql:42: ERROR:  duplicate key value violates unique constraint "appointment_doctor_id_appt_time_key"
+DETAIL:  Key (doctor_id, appt_time)=(1, 2026-12-01 10:00:00) already exists.

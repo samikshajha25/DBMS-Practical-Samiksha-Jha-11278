@@ -1,0 +1,66 @@
+-- ============================================================
+-- Name            : YOUR_NAME
+-- Roll Number     : YOUR_ROLL_NO
+-- Unit Number     : 4
+-- Question Number : 4.1
+-- Practical Title : Functional Dependency and Candidate-Key Analyzer
+-- Run with        : psql -d dbms_practical -a -f <this file>
+-- ============================================================
+DROP SCHEMA IF EXISTS q41 CASCADE;
+psql:Unit_4/Unit_4_Q4_1.sql:10: NOTICE:  schema "q41" does not exist, skipping
+DROP SCHEMA
+CREATE SCHEMA q41;
+CREATE SCHEMA
+SET search_path TO q41;
+SET
+CREATE TABLE fd (lhs TEXT[], rhs TEXT[]);
+CREATE TABLE
+INSERT INTO fd VALUES ('{Student_ID}','{Student_Name,Dept_ID}'), ('{Dept_ID}','{Dept_Name}'),
+ ('{Course_ID}','{Course_Name,Faculty_ID}'), ('{Faculty_ID}','{Faculty_Name}'),
+ ('{Student_ID,Course_ID}','{Grade}');
+INSERT 0 5
+-- Attribute closure: apply FDs until nothing new is added
+CREATE FUNCTION closure(attrs TEXT[]) RETURNS TEXT[] LANGUAGE plpgsql AS $$
+DECLARE result TEXT[] := attrs; f RECORD; changed BOOLEAN := TRUE;
+BEGIN
+  WHILE changed LOOP
+    changed := FALSE;
+    FOR f IN SELECT * FROM q41.fd LOOP
+      IF f.lhs <@ result AND NOT f.rhs <@ result THEN
+        result := ARRAY(SELECT DISTINCT unnest(result || f.rhs) ORDER BY 1);
+        changed := TRUE;
+      END IF;
+    END LOOP;
+  END LOOP;
+  RETURN result;
+END $$;
+CREATE FUNCTION
+SELECT x AS attributes, closure(x) AS closure, cardinality(closure(x)) = 9 AS is_superkey
+FROM (VALUES ('{Student_ID}'::TEXT[]), ('{Course_ID}'), ('{Dept_ID}'), ('{Faculty_ID}'),
+ ('{Student_ID,Course_ID}'), ('{Student_ID,Course_ID,Dept_ID}')) v(x);
+           attributes           |                                             closure                                             | is_superkey 
+--------------------------------+-------------------------------------------------------------------------------------------------+-------------
+ {Student_ID}                   | {Dept_ID,Dept_Name,Student_ID,Student_Name}                                                     | f
+ {Course_ID}                    | {Course_ID,Course_Name,Faculty_ID,Faculty_Name}                                                 | f
+ {Dept_ID}                      | {Dept_ID,Dept_Name}                                                                             | f
+ {Faculty_ID}                   | {Faculty_ID,Faculty_Name}                                                                       | f
+ {Student_ID,Course_ID}         | {Course_ID,Course_Name,Dept_ID,Dept_Name,Faculty_ID,Faculty_Name,Grade,Student_ID,Student_Name} | t
+ {Student_ID,Course_ID,Dept_ID} | {Course_ID,Course_Name,Dept_ID,Dept_Name,Faculty_ID,Faculty_Name,Grade,Student_ID,Student_Name} | t
+(6 rows)
+
+-- Find candidate keys by testing every attribute subset
+CREATE TABLE attr (bit INT, a TEXT);
+CREATE TABLE
+INSERT INTO attr SELECT ord-1, a FROM unnest(ARRAY['Student_ID','Student_Name','Dept_ID','Dept_Name',
+ 'Course_ID','Course_Name','Faculty_ID','Faculty_Name','Grade']) WITH ORDINALITY u(a,ord);
+INSERT 0 9
+WITH subsets AS (SELECT array_agg(a ORDER BY bit) AS s
+   FROM generate_series(1,511) m JOIN attr ON (m & (1 << bit)) <> 0 GROUP BY m),
+ superkeys AS (SELECT s FROM subsets WHERE cardinality(closure(s)) = 9)
+SELECT s AS candidate_key FROM superkeys k
+WHERE NOT EXISTS (SELECT 1 FROM superkeys o WHERE o.s <@ k.s AND o.s <> k.s);
+     candidate_key      
+------------------------
+ {Student_ID,Course_ID}
+(1 row)
+

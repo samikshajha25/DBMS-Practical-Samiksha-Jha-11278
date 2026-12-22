@@ -1,0 +1,72 @@
+-- ============================================================
+-- Name            : YOUR_NAME
+-- Roll Number     : YOUR_ROLL_NO
+-- Unit Number     : 2
+-- Question Number : 2.2
+-- Practical Title : Relational Model, Keys and Integrity Constraints
+-- Run with        : psql -d dbms_practical -a -f <this file>
+-- ============================================================
+DROP SCHEMA IF EXISTS q22 CASCADE;
+psql:Unit_2/Unit_2_Q2_2.sql:10: NOTICE:  schema "q22" does not exist, skipping
+DROP SCHEMA
+CREATE SCHEMA q22;
+CREATE SCHEMA
+SET search_path TO q22;
+SET
+CREATE DOMAIN marks_t AS INT CHECK (VALUE BETWEEN 0 AND 100);
+CREATE DOMAIN
+CREATE TABLE student (student_id INT PRIMARY KEY, roll_no VARCHAR(15) NOT NULL UNIQUE,
+  name VARCHAR(60) NOT NULL, email VARCHAR(80) NOT NULL UNIQUE);
+CREATE TABLE
+CREATE TABLE subject (subject_id INT PRIMARY KEY, subject_code VARCHAR(10) NOT NULL UNIQUE,
+  title VARCHAR(60) NOT NULL);
+CREATE TABLE
+CREATE TABLE exam (exam_id INT PRIMARY KEY, subject_id INT NOT NULL REFERENCES subject,
+  exam_date DATE NOT NULL, max_marks marks_t NOT NULL, UNIQUE (subject_id, exam_date));
+CREATE TABLE
+CREATE TABLE question (question_id INT PRIMARY KEY, exam_id INT NOT NULL REFERENCES exam,
+  question_text TEXT NOT NULL, correct_option CHAR(1) NOT NULL CHECK (correct_option IN ('A','B','C','D')),
+  marks marks_t NOT NULL);
+CREATE TABLE
+CREATE TABLE student_response (student_id INT REFERENCES student, question_id INT REFERENCES question,
+  selected_option CHAR(1) CHECK (selected_option IN ('A','B','C','D')),
+  PRIMARY KEY (student_id, question_id));
+CREATE TABLE
+INSERT INTO student VALUES (1,'R001','Kiran','kiran@uni.edu'), (2,'R002','Neha','neha@uni.edu');
+INSERT 0 2
+INSERT INTO subject VALUES (1,'CS301','DBMS');
+INSERT 0 1
+INSERT INTO exam VALUES (1,1,'2026-12-10',50);
+INSERT 0 1
+INSERT INTO question VALUES (1,1,'Which key uniquely identifies a row?','A',2),
+  (2,1,'Which SQL command removes a table?','C',2);
+INSERT 0 2
+INSERT INTO student_response VALUES (1,1,'A'), (1,2,'B'), (2,1,'A');
+INSERT 0 3
+SELECT s.name, SUM(CASE WHEN r.selected_option = q.correct_option THEN q.marks ELSE 0 END) AS score
+  FROM student s JOIN student_response r USING (student_id) JOIN question q USING (question_id)
+  GROUP BY s.student_id ORDER BY s.student_id;
+ name  | score 
+-------+-------
+ Kiran |     2
+ Neha  |     2
+(2 rows)
+
+-- INVALID CASES: every statement below is EXPECTED to fail
+INSERT INTO student VALUES (NULL,'R003','Test','t@uni.edu');   -- entity: NULL key
+psql:Unit_2/Unit_2_Q2_2.sql:40: ERROR:  null value in column "student_id" of relation "student" violates not-null constraint
+DETAIL:  Failing row contains (null, R003, Test, t@uni.edu).
+INSERT INTO student VALUES (1,'R004','Copy','c@uni.edu');      -- entity: duplicate key
+psql:Unit_2/Unit_2_Q2_2.sql:41: ERROR:  duplicate key value violates unique constraint "student_pkey"
+DETAIL:  Key (student_id)=(1) already exists.
+INSERT INTO student_response VALUES (1,99,'A');                -- referential: no question 99
+psql:Unit_2/Unit_2_Q2_2.sql:42: ERROR:  insert or update on table "student_response" violates foreign key constraint "student_response_question_id_fkey"
+DETAIL:  Key (question_id)=(99) is not present in table "question".
+UPDATE student_response SET selected_option = 'Z' WHERE student_id = 1 AND question_id = 1; -- domain
+psql:Unit_2/Unit_2_Q2_2.sql:43: ERROR:  new row for relation "student_response" violates check constraint "student_response_selected_option_check"
+DETAIL:  Failing row contains (1, 1, Z).
+UPDATE exam SET max_marks = 150 WHERE exam_id = 1;             -- domain
+psql:Unit_2/Unit_2_Q2_2.sql:44: ERROR:  value for domain marks_t violates check constraint "marks_t_check"
+DELETE FROM student WHERE student_id = 1;                      -- referential: has responses
+psql:Unit_2/Unit_2_Q2_2.sql:45: ERROR:  update or delete on table "student" violates foreign key constraint "student_response_student_id_fkey" on table "student_response"
+DETAIL:  Key (student_id)=(1) is still referenced from table "student_response".
